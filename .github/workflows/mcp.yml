@@ -1,0 +1,19 @@
+name: MCP integration
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  stdio:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ilammy/msvc-dev-cmd@v1
+      - run: cargo build --locked -p pyhornet-cli
+      - run: python -m pip install mcp==2.3.0
+      - shell: pwsh
+        run: |
+          $env:PYHORNET_CLI = (Resolve-Path target/debug/pyhornet.exe).Path
+          python integrations/mcp/test_stdio.py

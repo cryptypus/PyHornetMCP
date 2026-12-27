@@ -102,3 +102,7 @@ cargo test --workspace
 ## License
 
 [MIT](LICENSE)
+
+## MCP server
+
+Connect an MCP client to PyHornet over stdio to inspect a Python project's dependencies and entry points or identify Python packaging in a file. See the [setup instructions and client configuration](integrations/mcp/README.md).
