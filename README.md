@@ -11,7 +11,7 @@
 
   <h1>PyHornetMCP</h1>
 
-  <p><strong>Model Context Protocol (MCP) server for <a href="https://github.com/cryptypus/PyHornet">PyHornet</a>.</strong></p>
+  <p><strong>Model Context Protocol (MCP) server for the <a href="https://github.com/cryptypus/PyHornet">PyHornet</a> CLI.</strong></p>
 
   <p>
     <img alt="Platform" src="https://img.shields.io/badge/PLATFORM-WINDOWS%20X64-2563eb?style=for-the-badge&labelColor=2b313a" />
@@ -45,7 +45,7 @@
 Requires:
 
 1. [PyHornet CLI](https://github.com/cryptypus/PyHornet/releases) (`pyhornet.exe`)
-2. [uv](https://docs.astral.sh/uv/) (installs the pinned MCP SDK in an isolated environment on first launch)
+2. [uv](https://docs.astral.sh/uv/) (installs `mcp==2.3.0` in an isolated environment on first launch)
 3. A local checkout of this repository:
 
 ```powershell
@@ -71,20 +71,71 @@ Add `pyhornet` to your MCP client's stdio server configuration, substituting the
 }
 ```
 
-Restart your client, then ask it to list the project's entry points (`inspect_project`) or inspect a file inside the project (`detect_file` on `app.py`).
+Restart your client to expose all 27 PyHornet CLI tools over stdio.
 
 ## Tools
 
-| Tool | Input | Output |
+Exposes every non-interactive `pyhornet` CLI command (`pyhornet inject console` is interactive and intentionally omitted). List-valued commands return `{"items": [...], "count": N}` so every tool returns a structured JSON object.
+
+### Project & Static Analysis
+
+| Tool | CLI Equivalent | Purpose |
 | --- | --- | --- |
-| `inspect_project` | None | Manifests, packages, entry points, dependency graph, and issues for the configured `--project` |
-| `detect_file` | Project-relative `path` | Python packaging indicators, detected runtime, and confidence score for one file |
+| `inspect_project` | `pyhornet inspect <project>` | Manifests, dependencies, entry points, and issues |
+| `detect_file` | `pyhornet detect <path>` | Packaging indicators, runtime, and confidence for a project-relative file |
 
-- Runs read-only static analysis via `pyhornet --json inspect` and `pyhornet --json detect`.
-- Rejects absolute paths and path traversal outside `--project`.
-- Each analysis call enforces a 60-second timeout.
+### Discovery & Diagnostics
 
-See [integrations/mcp/README.md](integrations/mcp/README.md) for the standalone MCP server reference.
+| Tool | CLI Equivalent | Purpose |
+| --- | --- | --- |
+| `scan_processes` | `pyhornet scan` | Discover accessible running Python processes |
+| `list_runtimes` | `pyhornet runtimes` | Discover installed Python interpreters |
+| `runtime_info` | `pyhornet runtime info <pid>` | Modules, threads, and debug availability for a PID |
+| `get_logs` | `pyhornet logs --limit <n>` | Stored runtime event logs |
+| `doctor` | `pyhornet doctor` | Environment diagnostics |
+
+### Execution & Workflows
+
+| Tool | CLI Equivalent | Purpose |
+| --- | --- | --- |
+| `launch_script` | `pyhornet launch <script>` | Run, debug (`debug=True`), or profile (`profile=True`) a project-relative script |
+| `workflow_list` | `pyhornet workflow list` | List saved workflows and built-in templates |
+| `workflow_run` | `pyhornet workflow run <target>` | Execute a workflow by ID or name |
+
+### Debugging
+
+| Tool | CLI Equivalent | Purpose |
+| --- | --- | --- |
+| `debug_processes` | `pyhornet debug processes` | List Python processes with authorization and compatibility |
+| `debug_inspect` | `pyhornet debug inspect` | Inspect a running `pid` or project-relative `file` |
+| `debug_status` | `pyhornet debug status --pid` | Authorization and active session status for a PID |
+| `debug_attach` | `pyhornet debug attach --pid` | Attach to a debuggable running process |
+| `debug_sessions` | `pyhornet debug sessions` | List active/tracked debug sessions |
+| `debug_detach` | `pyhornet debug detach --pid` | Detach without terminating the target |
+| `debug_launch` | `pyhornet debug launch <target>` | Launch a project-relative script/exe with args, env, cwd, and breakpoints |
+
+### Runtime Injection & Payloads
+
+| Tool | CLI Equivalent | Purpose |
+| --- | --- | --- |
+| `inject_list` | `pyhornet inject list` | List Python processes and attachment availability |
+| `inject_inspect` | `pyhornet inject inspect --pid` | Inspect process info before attaching |
+| `inject_attach` | `pyhornet inject attach --pid` | Attach for runtime code execution |
+| `inject_status` | `pyhornet inject status [--pid]` | Show active attachment session status |
+| `inject_run` | `pyhornet inject run --pid` | Execute inline `code` or a project-relative `file` (`yes=True` for state-changing code) |
+| `payload_list` | `pyhornet inject payloads list` | List built-in and custom diagnostic payloads |
+| `payload_show` | `pyhornet inject payloads show <id>` | Show payload metadata and Python source |
+| `payload_run` | `pyhornet inject payloads run <id> --pid` | Run a payload (`yes=True` for state-changing payloads) |
+| `inject_history` | `pyhornet inject history --limit <n>` | Persisted runtime execution history |
+| `inject_detach` | `pyhornet inject detach --pid` | Detach without terminating the target |
+
+### Safety
+
+- File and directory arguments (`detect_file`, `launch_script`, `debug_inspect`, `debug_launch`, `inject_run`) must be relative to `--project`; absolute paths and traversal outside `--project` are rejected.
+- `inject_run` and `payload_run` keep the CLI's state-modification guard enabled unless `yes=True` is explicitly passed.
+- Each CLI call runs with a 60-second default timeout (for `inject_run`, `max(60s, timeout_ms/1000 + 10s)`).
+
+See [integrations/mcp/README.md](integrations/mcp/README.md) for the standalone reference.
 
 ## Development
 

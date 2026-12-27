@@ -1,11 +1,8 @@
 # PyHornet MCP Server
 
-Runs the installed [PyHornet CLI](https://github.com/cryptypus/PyHornet/releases) over stdio and returns its JSON static-analysis reports to a local MCP client.
+Exposes all non-interactive [PyHornet CLI](https://github.com/cryptypus/PyHornet/releases) commands (27 tools) over MCP stdio, returning structured JSON objects to local MCP clients.
 
-| Tool | Input | Report |
-| --- | --- | --- |
-| `inspect_project` | None | Manifests, packages, entry points, dependency graph, and issues in the configured project |
-| `detect_file` | Project-relative `path` | Python packaging indicators, detected runtime, and confidence for one file |
+List-valued CLI outputs are wrapped as `{"items": [...], "count": N}`. The interactive `pyhornet inject console` REPL is intentionally omitted.
 
 ## Prerequisites
 
@@ -31,10 +28,21 @@ Substitute the absolute paths for your `PyHornetMCP` checkout, `pyhornet.exe`, a
 }
 ```
 
-On first launch, `uv` installs `mcp==2.3.0` in an isolated environment. Restart the client and call `inspect_project` or `detect_file` (for example, `path: "app.py"`).
+On first launch, `uv` installs `mcp==2.3.0` in an isolated environment.
 
-- Absolute paths and paths escaping `--project` are rejected.
-- Each CLI call has a 60-second timeout.
+## Tools
+
+- **Project & static analysis:** `inspect_project`, `detect_file`
+- **Discovery & diagnostics:** `scan_processes`, `list_runtimes`, `runtime_info`, `get_logs`, `doctor`
+- **Execution & workflows:** `launch_script`, `workflow_list`, `workflow_run`
+- **Debugging:** `debug_processes`, `debug_inspect`, `debug_status`, `debug_attach`, `debug_sessions`, `debug_detach`, `debug_launch`
+- **Runtime injection & payloads:** `inject_list`, `inject_inspect`, `inject_attach`, `inject_status`, `inject_run`, `payload_list`, `payload_show`, `payload_run`, `inject_history`, `inject_detach`
+
+Safety defaults:
+
+- Project file and directory inputs reject absolute paths and traversal outside `--project`.
+- `inject_run` and `payload_run` require `yes=True` for code/payloads flagged by the CLI as potentially modifying target state.
+- Default timeout is 60 seconds (`inject_run` scales with `timeout_ms`).
 
 ## Integration Test
 
