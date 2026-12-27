@@ -13,9 +13,32 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
+from dynamic_analysis import (
+    build_bytecode_scan_payload,
+    build_capabilities_payload,
+    build_class_hierarchy_payload,
+    build_find_referrers_payload,
+    build_gc_analysis_payload,
+    build_inspect_symbol_payload,
+    build_memory_patch_payload,
+    build_memory_scan_payload,
+    build_module_meta_payload,
+    build_sample_live_payload,
+    build_set_value_payload,
+    build_snapshot_payload,
+    build_threads_payload,
+    build_watch_symbol_payload,
+    diff_snapshots,
+    parse_sentinel_json,
+    run_dynamic_trace,
+    temp_python_file,
+)
+
 DEFAULT_TIMEOUT_SECS = 60.0
 VALID_LEVELS = {"basic", "standard", "detailed", "deep"}
 VALID_DEBUG_MODES = {"auto", "dap", "full_dap", "monitor", "launch_monitor"}
+VALID_VALUE_TYPES = {"any", "str", "int", "float", "bool"}
+VALID_PATCH_LOCATIONS = {"module", "class", "instance", "dict", "list"}
 
 
 def _validate_pid(pid: int) -> None:
@@ -368,6 +391,347 @@ def make_server(project: Path, cli: Path) -> MCPServer:
         """Detach cleanly from a process without terminating it."""
         _validate_pid(pid)
         return _require_dict(run_cli(["inject", "detach", "--pid", str(pid)]))
+
+    def run_payload(
+        pid: int,
+        code: str,
+        *,
+        timeout_ms: int = 15000,
+        yes: bool = False,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        _validate_pid(pid)
+        cmd = ["inject", "run", "--pid", str(pid), "--timeout-ms", str(timeout_ms)]
+        with temp_python_file(code) as tmp_path:
+            cmd.extend(["--file", str(tmp_path)])
+            if yes:
+                cmd.append("--yes")
+            exec_res = _require_dict(
+                run_cli(cmd, timeout=max(DEFAULT_TIMEOUT_SECS, timeout_ms / 1000.0 + 10.0))
+            )
+        if not exec_res.get("ok", True):
+            msg = exec_res.get("exception_message") or exec_res.get("traceback") or "remote payload failed"
+            raise ToolError(str(msg))
+        try:
+            parsed = parse_sentinel_json(exec_res.get("stdout", ""))
+        except (ValueError, json.JSONDecodeError) as exc:
+            raise ToolError(f"PyHornet payload returned invalid JSON: {exc}") from exc
+        return exec_res, parsed
+
+    # --- Live runtime inspection ---
+
+    @server.tool()
+    def runtime_snapshot(pid: int, timeout_ms: int = 15000) -> dict[str, Any]:
+        """Capture modules (__main__ first), classes, functions, globals, and redacted strings from a live PID."""
+        if timeout_ms <= 0:
+            raise ToolError("timeout_ms must be a positive integer.")
+        exec_res, parsed = run_payload(pid, build_snapshot_payload(), timeout_ms=timeout_ms)
+        parsed["pid"] = pid
+        parsed["duration_ms"] = exec_res.get("duration_ms", 0.0)
+        parsed["captured_at"] = exec_res.get("timestamp", "")
+        return parsed
+
+    @server.tool()
+    def runtime_set_value(
+        pid: int,
+        source: str,
+        name: str,
+        value_literal: str,
+        yes: bool = False,
+    ) -> dict[str, Any]:
+        """Update a live literal value in __main__, module:<name>, or class:<module>.<Class>.
+
+        Mutates live target state and requires yes=True.
+        """
+        if not yes:
+            raise ToolError("runtime_set_value modifies live process state; pass yes=True to confirm.")
+        if not source.strip() or not name.strip():
+            raise ToolError("Supply non-empty source and name.")
+        _, parsed = run_payload(pid, build_set_value_payload(source, name, value_literal), timeout_ms=10000, yes=True)
+        return parsed
+
+    @server.tool()
+    def runtime_inspect_symbol(
+        pid: int,
+        source: str,
+        name: str,
+        max_items: int = 60,
+    ) -> dict[str, Any]:
+        """Safely inspect a dot-separated symbol path inside a live module/class without eval()."""
+        if not source.strip() or not name.strip():
+            raise ToolError("Supply non-empty source and name.")
+        if max_items <= 0 or max_items > 300:
+            raise ToolError("max_items must be between 1 and 300.")
+        _, parsed = run_payload(pid, build_inspect_symbol_payload(source, name, max_items=max_items))
+        return parsed
+
+    @server.tool()
+    def runtime_class_hierarchy(pid: int, module_filter: str | None = None) -> dict[str, Any]:
+        """Inspect loaded user classes, bases, MRO, subclasses, methods, and source locations."""
+        _, parsed = run_payload(pid, build_class_hierarchy_payload(module_filter=module_filter))
+        return parsed
+
+    @server.tool()
+    def runtime_threads(pid: int) -> dict[str, Any]:
+        """Capture active Python threads and their current stack frames from a live PID."""
+        _, parsed = run_payload(pid, build_threads_payload())
+        return parsed
+
+    @server.tool()
+    def runtime_module_source(pid: int, module_name: str, max_lines: int = 200) -> dict[str, Any]:
+        """Fetch metadata and bounded source lines for a loaded module inside the configured project."""
+        if not module_name.strip():
+            raise ToolError("Supply a module name.")
+        if max_lines <= 0 or max_lines > 1000:
+            raise ToolError("max_lines must be between 1 and 1000.")
+        _, meta = run_payload(pid, build_module_meta_payload(module_name))
+        mod_file = meta.get("file")
+        meta["source_available"] = False
+        meta["source"] = None
+        if isinstance(mod_file, str) and mod_file:
+            resolved = Path(mod_file).resolve()
+            if resolved.is_relative_to(project) and resolved.is_file():
+                lines = resolved.read_text(encoding="utf-8", errors="replace").splitlines()
+                meta["source_available"] = True
+                meta["line_count"] = len(lines)
+                meta["truncated"] = len(lines) > max_lines
+                meta["source"] = "\n".join(lines[:max_lines])
+        return meta
+
+    # --- Live memory scanning & patching ---
+
+    @server.tool()
+    def memory_scan(
+        pid: int,
+        query: str = "",
+        exact: bool = False,
+        case_sensitive: bool = False,
+        value_type: str = "any",
+        narrow_to: list[dict[str, Any]] | None = None,
+        timeout_ms: int = 20000,
+    ) -> dict[str, Any]:
+        """Scan live Python objects for strings, ints, floats, or bools (supports narrow_to from prior scans)."""
+        norm_type = value_type.lower()
+        if norm_type not in VALID_VALUE_TYPES:
+            raise ToolError(f"Invalid value_type '{value_type}'. Choose one of: {sorted(VALID_VALUE_TYPES)}.")
+        if timeout_ms <= 0:
+            raise ToolError("timeout_ms must be a positive integer.")
+        exec_res, parsed = run_payload(
+            pid,
+            build_memory_scan_payload(
+                query,
+                exact=exact,
+                case_sensitive=case_sensitive,
+                value_type=norm_type,
+                narrow_to=narrow_to,
+            ),
+            timeout_ms=timeout_ms,
+        )
+        parsed["duration_ms"] = exec_res.get("duration_ms", 0.0)
+        return parsed
+
+    @server.tool()
+    def memory_patch(
+        pid: int,
+        owner_id: str,
+        location: str,
+        key: str,
+        value_type: str,
+        new_value: str,
+        yes: bool = False,
+    ) -> dict[str, Any]:
+        """Patch a specific live Python object reference returned by memory_scan or runtime_snapshot.
+
+        Mutates live target memory and requires yes=True.
+        """
+        if not yes:
+            raise ToolError("memory_patch modifies live process memory; pass yes=True to confirm.")
+        if location not in VALID_PATCH_LOCATIONS:
+            raise ToolError(f"Invalid location '{location}'. Choose one of: {sorted(VALID_PATCH_LOCATIONS)}.")
+        norm_type = value_type.lower()
+        if norm_type not in {"str", "int", "float", "bool"}:
+            raise ToolError("value_type must be one of: str, int, float, bool.")
+        if not owner_id.strip().isdigit():
+            raise ToolError("owner_id must be a numeric object ID string.")
+        _, parsed = run_payload(
+            pid,
+            build_memory_patch_payload(owner_id, location, key, norm_type, new_value),
+            timeout_ms=10000,
+            yes=True,
+        )
+        return parsed
+
+    # --- Dynamic analysis ---
+
+    @server.tool()
+    def dynamic_trace_script(
+        script: str,
+        args: list[str] | None = None,
+        cwd: str | None = None,
+        interpreter: str | None = None,
+        timeout_secs: float = 15.0,
+        max_calls: int = 200,
+        max_exceptions: int = 50,
+        track_io: bool = True,
+        include_stdlib: bool = False,
+    ) -> dict[str, Any]:
+        """Run a project-relative script under sys.settrace and sys.addaudithook for dynamic analysis.
+
+        Returns call counts, caller->callee edges, caught/uncaught exceptions, audit events, and imports.
+        """
+        target = _resolve_project_file(project, script)
+        work_dir = _resolve_project_dir(project, cwd) if cwd is not None else target.parent
+        interp = interpreter
+        if not interp:
+            runtimes = run_cli(["runtimes"])
+            if isinstance(runtimes, list) and runtimes and isinstance(runtimes[0], dict):
+                interp = runtimes[0].get("executable_path")
+        try:
+            return run_dynamic_trace(
+                target,
+                cwd=work_dir,
+                interpreter=interp,
+                args=args,
+                timeout_secs=timeout_secs,
+                max_calls=max_calls,
+                max_exceptions=max_exceptions,
+                track_io=track_io,
+                include_stdlib=include_stdlib,
+            )
+        except OSError as exc:
+            raise ToolError(f"Failed to trace script: {exc}") from exc
+
+    @server.tool()
+    def dynamic_sample_live(
+        pid: int,
+        duration_ms: int = 1200,
+        interval_ms: int = 25,
+    ) -> dict[str, Any]:
+        """Sample thread stacks and measure module/GC deltas in a live PID without sys.settrace overhead."""
+        if duration_ms < 100 or duration_ms > 5000:
+            raise ToolError("duration_ms must be between 100 and 5000.")
+        if interval_ms < 10 or interval_ms > 250:
+            raise ToolError("interval_ms must be between 10 and 250.")
+        _, parsed = run_payload(
+            pid,
+            build_sample_live_payload(duration_ms=duration_ms, interval_ms=interval_ms),
+            timeout_ms=duration_ms + 15000,
+        )
+        return parsed
+
+    @server.tool()
+    def dynamic_diff_snapshots(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+        """Diff two runtime_snapshot dicts or two memory_scan dicts to highlight runtime state changes."""
+        return diff_snapshots(before, after)
+
+    @server.tool()
+    def dynamic_gc_analysis(pid: int, top_n: int = 25) -> dict[str, Any]:
+        """Analyze live heap objects by type, shallow size, GC generation counts, and user class instances."""
+        if top_n < 5 or top_n > 100:
+            raise ToolError("top_n must be between 5 and 100.")
+        _, parsed = run_payload(pid, build_gc_analysis_payload(top_n=top_n))
+        return parsed
+
+    @server.tool()
+    def dynamic_capabilities(pid: int) -> dict[str, Any]:
+        """Report Python flags, sys.path, redacted env vars, and loaded network/exec/FFI/crypto modules."""
+        _, parsed = run_payload(pid, build_capabilities_payload())
+        return parsed
+
+    @server.tool()
+    def dynamic_bytecode_scan(
+        pid: int,
+        module_name: str | None = None,
+        max_functions: int = 200,
+    ) -> dict[str, Any]:
+        """Scan live function code objects for URLs, paths, and dynamic/sensitive calls (works on frozen apps)."""
+        if max_functions < 10 or max_functions > 500:
+            raise ToolError("max_functions must be between 10 and 500.")
+        _, parsed = run_payload(
+            pid,
+            build_bytecode_scan_payload(module_name=module_name, max_functions=max_functions),
+        )
+        return parsed
+
+    @server.tool()
+    def dynamic_find_referrers(
+        pid: int,
+        owner_id: str | None = None,
+        source: str | None = None,
+        name: str | None = None,
+        max_results: int = 40,
+    ) -> dict[str, Any]:
+        """Find inbound GC referrers for a live object ID or module/class symbol."""
+        if owner_id is None and (source is None or name is None):
+            raise ToolError("Specify either owner_id or both source and name.")
+        if max_results <= 0 or max_results > 150:
+            raise ToolError("max_results must be between 1 and 150.")
+        _, parsed = run_payload(
+            pid,
+            build_find_referrers_payload(
+                owner_id=owner_id,
+                source=source,
+                name=name,
+                max_results=max_results,
+            ),
+        )
+        return parsed
+
+    @server.tool()
+    def dynamic_watch_symbol(
+        pid: int,
+        source: str,
+        name: str,
+        duration_ms: int = 1500,
+        interval_ms: int = 100,
+    ) -> dict[str, Any]:
+        """Poll a live module/class symbol over a short window and return a change timeline."""
+        if not source.strip() or not name.strip():
+            raise ToolError("Supply non-empty source and name.")
+        if duration_ms < 100 or duration_ms > 5000:
+            raise ToolError("duration_ms must be between 100 and 5000.")
+        if interval_ms < 25 or interval_ms > 1000:
+            raise ToolError("interval_ms must be between 25 and 1000.")
+        _, parsed = run_payload(
+            pid,
+            build_watch_symbol_payload(source, name, duration_ms=duration_ms, interval_ms=interval_ms),
+            timeout_ms=duration_ms + 10000,
+        )
+        return parsed
+
+    # --- Combined helpers ---
+
+    @server.tool()
+    def find_python_targets() -> dict[str, Any]:
+        """Merge scan, debug_processes, and inject_list into a single table of live Python targets by PID."""
+        merged: dict[int, dict[str, Any]] = {}
+        for item in run_cli(["scan"]):
+            if isinstance(item, dict) and isinstance(item.get("pid"), int):
+                merged[item["pid"]] = dict(item)
+        for item in run_cli(["debug", "processes"]):
+            if isinstance(item, dict) and isinstance(item.get("pid"), int):
+                entry = merged.setdefault(item["pid"], {"pid": item["pid"]})
+                entry["attachment_compatible"] = item.get("attachment_compatible")
+                entry["debug_authorization"] = item.get("authorization")
+                entry.setdefault("base_name", item.get("base_name"))
+                entry.setdefault("python_version", item.get("python_version"))
+                entry.setdefault("executable_path", item.get("executable_path"))
+        for item in run_cli(["inject", "list"]):
+            if isinstance(item, dict) and isinstance(item.get("pid"), int):
+                entry = merged.setdefault(item["pid"], {"pid": item["pid"]})
+                entry["inject_attachable"] = item.get("attachable")
+                entry["inject_status"] = item.get("status_detail")
+        items = sorted(merged.values(), key=lambda x: x["pid"])
+        return {"items": items, "count": len(items)}
+
+    @server.tool()
+    def detect_and_inspect(path: str) -> dict[str, Any]:
+        """Run static detection and debug compatibility inspection on a project-relative file."""
+        target = _resolve_project_file(project, path)
+        return {
+            "path": str(target),
+            "detect": _require_dict(run_cli(["detect", str(target)])),
+            "debug_inspect": _require_dict(run_cli(["debug", "inspect", "--file", str(target)])),
+        }
 
     return server
 

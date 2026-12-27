@@ -71,7 +71,7 @@ Add `pyhornet` to your MCP client's stdio server configuration, substituting the
 }
 ```
 
-Restart your client to expose all 27 PyHornet CLI tools over stdio.
+Restart your client to expose all 45 PyHornet MCP tools over stdio.
 
 ## Tools
 
@@ -129,11 +129,53 @@ Exposes every non-interactive `pyhornet` CLI command (`pyhornet inject console` 
 | `inject_history` | `pyhornet inject history --limit <n>` | Persisted runtime execution history |
 | `inject_detach` | `pyhornet inject detach --pid` | Detach without terminating the target |
 
+### Live Runtime Inspection
+
+Runs zero-dependency Python payloads via `pyhornet inject run --file` (works on stripped/frozen runtimes missing optional stdlib modules) and redacts sensitive keys by default.
+
+| Tool | Purpose |
+| --- | --- |
+| `runtime_snapshot` | Capture loaded modules (`__main__` first), classes, functions, globals, and deep strings |
+| `runtime_set_value` | Update a live literal value in `__main__`, `module:<name>`, or `class:<mod>.<Cls>` (`yes=True` required) |
+| `runtime_inspect_symbol` | Safely traverse a dot-separated symbol path without `eval()` |
+| `runtime_class_hierarchy` | Inspect user classes, bases, MRO, subclasses, methods, and source locations |
+| `runtime_threads` | Capture active Python threads and current stack frames (`sys._current_frames()`) |
+| `runtime_module_source` | Fetch module metadata and bounded source lines (only reads files inside `--project`) |
+
+### Live Memory Scanning & Patching
+
+| Tool | Purpose |
+| --- | --- |
+| `memory_scan` | Scan live objects (including GC-untracked dicts) for `str`, `int`, `float`, or `bool`; supports `narrow_to` |
+| `memory_patch` | Patch a live reference from `memory_scan` or `runtime_snapshot` (`yes=True` required) |
+
+### Dynamic Analysis
+
+| Tool | Purpose |
+| --- | --- |
+| `dynamic_trace_script` | Run a project-relative script under `sys.settrace` + `sys.addaudithook` (calls, call edges, exceptions, audit events, imports) |
+| `dynamic_sample_live` | Non-invasive stack sampling + module/GC deltas inside a live PID |
+| `dynamic_diff_snapshots` | Diff two `runtime_snapshot` or two `memory_scan` results |
+| `dynamic_gc_analysis` | Heap object counts, shallow bytes, GC counts, and top user types |
+| `dynamic_capabilities` | Runtime flags, `sys.path`, redacted env vars, and loaded network/exec/FFI/crypto modules |
+| `dynamic_bytecode_scan` | Scan live function code objects for URLs, paths, and dynamic/sensitive calls (works on frozen apps) |
+| `dynamic_find_referrers` | Inspect inbound GC referrers for an object ID or module/class symbol |
+| `dynamic_watch_symbol` | Poll a module/class symbol over a short window and return a change timeline |
+
+### Combined Helpers
+
+| Tool | Purpose |
+| --- | --- |
+| `find_python_targets` | Merge `scan`, `debug_processes`, and `inject_list` by PID into one summary table |
+| `detect_and_inspect` | Run `detect_file` and `debug_inspect` together on a project-relative file |
+
 ### Safety
 
-- File and directory arguments (`detect_file`, `launch_script`, `debug_inspect`, `debug_launch`, `inject_run`) must be relative to `--project`; absolute paths and traversal outside `--project` are rejected.
-- `inject_run` and `payload_run` keep the CLI's state-modification guard enabled unless `yes=True` is explicitly passed.
-- Each CLI call runs with a 60-second default timeout (for `inject_run`, `max(60s, timeout_ms/1000 + 10s)`).
+- File and directory arguments (`detect_file`, `launch_script`, `debug_inspect`, `debug_launch`, `inject_run`, `dynamic_trace_script`, `detect_and_inspect`) must be relative to `--project`; absolute paths and traversal outside `--project` are rejected.
+- `runtime_module_source` only reads source text from files inside `--project`.
+- `inject_run` and `payload_run` keep the CLI's state-modification guard enabled unless `yes=True` is explicitly passed; `runtime_set_value` and `memory_patch` always require `yes=True`.
+- Sensitive names (`secret`, `password`, `token`, `api_key`, `auth`, `credential`, `cookie`, etc.) are redacted by default in snapshots, symbol views, memory scans, env dumps, and audit events.
+- Each CLI call runs with a 60-second default timeout (for `inject_run` and live payloads, `max(60s, timeout_ms/1000 + 10s)`).
 
 See [integrations/mcp/README.md](integrations/mcp/README.md) for the standalone reference.
 
@@ -142,6 +184,7 @@ See [integrations/mcp/README.md](integrations/mcp/README.md) for the standalone 
 To run the stdio integration test from the repository root:
 
 ```powershell
+python -m unittest discover -s integrations/mcp -p "test_dynamic_analysis.py" -v
 $env:PYHORNET_CLI = "C:\Tools\PyHornet\pyhornet.exe"
 uv run --with mcp==2.3.0 python integrations/mcp/test_stdio.py
 ```
