@@ -146,11 +146,11 @@ $env:PYHORNET_CLI = "C:\Tools\PyHornet\pyhornet.exe"
 uv run --with mcp==2.3.0 python integrations/mcp/test_stdio.py
 ```
 
-The [MCP integration workflow](.github/workflows/mcp.yml) builds `pyhornet-cli` on Windows and runs `integrations/mcp/test_stdio.py` against `examples/sample_app`.
+The [MCP integration workflow](.github/workflows/mcp.yml) downloads the latest `PyHornet` portable CLI release on Windows and runs `integrations/mcp/test_stdio.py` against `examples/sample_app`.
 
 ## Related
 
-- [PyHornet](https://github.com/cryptypus/PyHornet) — Windows-native Python runtime inspection, injection, and debugging CLI & Studio (see [docs](docs/README.md))
+- [PyHornet](https://github.com/cryptypus/PyHornet) — Windows-native Python runtime inspection, injection, and debugging CLI & Studio (see [docs](https://github.com/cryptypus/PyHornet/tree/main/docs))
 - [PyHornet-SDK](https://github.com/cryptypus/PyHornet-SDK) — zero-dependency sync & async Python SDK for the PyHornet CLI
 
 ## License

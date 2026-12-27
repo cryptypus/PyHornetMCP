@@ -10,10 +10,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: ilammy/msvc-dev-cmd@v1
-      - run: cargo build --locked -p pyhornet-cli
-      - run: python -m pip install mcp==2.3.0
-      - shell: pwsh
+      - name: Download PyHornet CLI
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $env:PYHORNET_CLI = (Resolve-Path target/debug/pyhornet.exe).Path
-          python integrations/mcp/test_stdio.py
+          gh release download -R cryptypus/PyHornet -p "*-portable-x64.zip" -D pyhornet-release
+          $zip = Get-ChildItem pyhornet-release -Filter "*-portable-x64.zip" | Select-Object -First 1
+          Expand-Archive -Path $zip.FullName -DestinationPath pyhornet-bin -Force
+          $cli = (Resolve-Path pyhornet-bin/cli/pyhornet.exe).Path
+          "PYHORNET_CLI=$cli" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - run: python -m pip install mcp==2.3.0
+      - run: python integrations/mcp/test_stdio.py
