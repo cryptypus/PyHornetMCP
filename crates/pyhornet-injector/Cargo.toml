@@ -1,0 +1,16 @@
+[package]
+name = "pyhornet-injector"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared authorized runtime attachment and Python code execution engine for PyHornet CLI and Studio"
+
+[dependencies]
+chrono.workspace = true
+pyhornet-core.workspace = true
+pyhornet-process.workspace = true
+pyhornet-storage.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+windows-sys.workspace = true

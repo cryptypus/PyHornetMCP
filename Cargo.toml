@@ -1,0 +1,83 @@
+[workspace]
+members = [
+    "crates/pyhornet-core",
+    "crates/pyhornet-storage",
+    "crates/pyhornet-process",
+    "crates/pyhornet-runtime",
+    "crates/pyhornet-ipc",
+    "crates/pyhornet-scanner",
+    "crates/pyhornet-projects",
+    "crates/pyhornet-debugger",
+    "crates/pyhornet-profiler",
+    "crates/pyhornet-workflows",
+    "crates/pyhornet-payloads",
+    "crates/pyhornet-injector",
+    "crates/pyhornet-installer",
+    "crates/pyhornet-cli",
+    "crates/pyhornet-setup",
+]
+resolver = "3"
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+colored = "3"
+comfy-table = "7"
+dirs = "6"
+regex = "1"
+rusqlite = { version = "0.35", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+walkdir = "2"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Pipes",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+pyhornet-core = { path = "crates/pyhornet-core" }
+pyhornet-storage = { path = "crates/pyhornet-storage" }
+pyhornet-process = { path = "crates/pyhornet-process" }
+pyhornet-runtime = { path = "crates/pyhornet-runtime" }
+pyhornet-scanner = { path = "crates/pyhornet-scanner" }
+pyhornet-projects = { path = "crates/pyhornet-projects" }
+pyhornet-debugger = { path = "crates/pyhornet-debugger" }
+pyhornet-profiler = { path = "crates/pyhornet-profiler" }
+pyhornet-workflows = { path = "crates/pyhornet-workflows" }
+pyhornet-payloads = { path = "crates/pyhornet-payloads" }
+pyhornet-injector = { path = "crates/pyhornet-injector" }
+pyhornet-installer = { path = "crates/pyhornet-installer" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

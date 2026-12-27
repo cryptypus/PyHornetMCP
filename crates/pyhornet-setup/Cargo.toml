@@ -1,0 +1,19 @@
+[package]
+name = "pyhornet-setup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Self-contained native Windows installer and uninstaller executable (PyHornet-Setup.exe)"
+
+[[bin]]
+name = "PyHornet-Setup"
+path = "src/main.rs"
+
+[dependencies]
+pyhornet-core.workspace = true
+pyhornet-installer.workspace = true
+windows-sys.workspace = true
+
+[build-dependencies]
+walkdir.workspace = true
+zip.workspace = true

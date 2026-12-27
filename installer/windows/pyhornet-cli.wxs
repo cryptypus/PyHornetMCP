@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+      Name="PyHornet CLI"
+      Manufacturer="PyHornet Contributors"
+      Version="0.1.0.0"
+      UpgradeCode="94C8D4A2-7F2B-4E91-9A25-5B8E1C901001"
+      Scope="perUser">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of PyHornet CLI is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="PyHornet" />
+    </StandardDirectory>
+
+    <Feature Id="CliFeature" Title="PyHornet CLI" Level="1">
+      <Component Id="PyHornetCliExe" Directory="INSTALLFOLDER" Guid="94C8D4A2-7F2B-4E91-9A25-5B8E1C901002">
+        <File Id="pyhornet.exe" Source="..\..\target\release\pyhornet.exe" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <Feature Id="PathFeature" Title="Add PyHornet to User PATH" Level="1">
+      <Component Id="UserPathEnv" Directory="INSTALLFOLDER" Guid="94C8D4A2-7F2B-4E91-9A25-5B8E1C901003">
+        <Environment Id="PATH" Name="PATH" Value="[INSTALLFOLDER]" Permanent="no" Part="last" Action="set" System="no" />
+        <RegistryValue Root="HKCU" Key="Software\PyHornet\CLI" Name="PathConfigured" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>

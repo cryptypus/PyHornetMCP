@@ -1,0 +1,11 @@
+[package]
+name = "pyhornet-scanner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Static Python file, bytecode, wheel, archive, PE, and PyInstaller bundle detector"
+
+[dependencies]
+pyhornet-core.workspace = true
+regex.workspace = true
+zip.workspace = true

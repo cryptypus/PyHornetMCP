@@ -1,0 +1,17 @@
+{
+  "name": "PyHornet Light",
+  "mode": "light",
+  "tokens": {
+    "bgApp": "#f6f8fa",
+    "bgSidebar": "#eef1f5",
+    "bgSurface": "#ffffff",
+    "bgPanel": "#f9fafb",
+    "bgElevated": "#ffffff",
+    "borderDefault": "#cbd5e1",
+    "textPrimary": "#0f172a",
+    "textSecondary": "#475569",
+    "accent": "#059669",
+    "warning": "#d97706",
+    "danger": "#dc2626"
+  }
+}

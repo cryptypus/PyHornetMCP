@@ -1,0 +1,16 @@
+[package]
+name = "pyhornet-installer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Windows installation, uninstallation, safe PATH management, shortcuts, and registry engine for PyHornet"
+
+[dependencies]
+chrono.workspace = true
+dirs.workspace = true
+pyhornet-core.workspace = true
+pyhornet-runtime.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+windows-sys.workspace = true
+zip.workspace = true

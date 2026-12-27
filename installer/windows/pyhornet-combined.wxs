@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+      Name="PyHornet"
+      Manufacturer="PyHornet Contributors"
+      Version="0.1.0.0"
+      UpgradeCode="94C8D4A2-7F2B-4E91-9A25-5B8E1C903001"
+      Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of PyHornet is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="PyHornetIcon" SourceFile="..\..\assets\icons\pyhornet.ico" />
+    <Property Id="ARPPRODUCTICON" Value="PyHornetIcon" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="PyHornet">
+        <Directory Id="CLIFOLDER" Name="cli" />
+        <Directory Id="STUDIOFOLDER" Name="studio" />
+        <Directory Id="ASSETSFOLDER" Name="assets" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="PyHornet" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="CliFeature" Title="PyHornet CLI" Level="1">
+      <Component Id="CombinedCli" Directory="CLIFOLDER" Guid="94C8D4A2-7F2B-4E91-9A25-5B8E1C903002">
+        <File Id="pyhornet_cli.exe" Source="..\..\target\release\pyhornet.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="CombinedPath" Directory="CLIFOLDER" Guid="94C8D4A2-7F2B-4E91-9A25-5B8E1C903004">
+        <Environment Id="SuitePATH" Name="PATH" Value="[CLIFOLDER]" Permanent="no" Part="last" Action="set" System="yes" />
+        <RegistryValue Root="HKLM" Key="Software\PyHornet" Name="CliPath" Type="string" Value="[CLIFOLDER]" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <Feature Id="StudioFeature" Title="PyHornet Studio" Level="1">
+      <Component Id="CombinedStudio" Directory="STUDIOFOLDER" Guid="94C8D4A2-7F2B-4E91-9A25-5B8E1C903003">
+        <File Id="pyhornet_gui.exe" Source="..\..\studio\src-tauri\target\release\pyhornet-studio.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="HornetIconAsset" Directory="ASSETSFOLDER" Guid="94C8D4A2-7F2B-4E91-9A25-5B8E1C903006">
+        <File Id="pyhornet.ico" Source="..\..\assets\icons\pyhornet.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="CombinedMenu" Directory="ApplicationProgramsFolder" Guid="94C8D4A2-7F2B-4E91-9A25-5B8E1C903005">
+        <Shortcut Id="SuiteStartMenu" Name="PyHornet Studio" Target="[STUDIOFOLDER]pyhornet-studio.exe" WorkingDirectory="STUDIOFOLDER" Icon="PyHornetIcon" />
+        <RemoveFolder Id="RemoveSuiteMenu" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\PyHornet" Name="MenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="CombinedDesktop" Directory="DesktopFolder" Guid="94C8D4A2-7F2B-4E91-9A25-5B8E1C903007">
+        <Shortcut Id="SuiteDesktop" Name="PyHornet Studio" Target="[STUDIOFOLDER]pyhornet-studio.exe" WorkingDirectory="STUDIOFOLDER" Icon="PyHornetIcon" />
+        <RegistryValue Root="HKCU" Key="Software\PyHornet" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>

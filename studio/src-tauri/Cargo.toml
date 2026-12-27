@@ -1,0 +1,46 @@
+[package]
+name = "pyhornet-studio"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+description = "PyHornet Studio native Windows desktop GUI powered by Tauri 2 and the shared PyHornet Rust core"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+pyhornet-core = { path = "../../crates/pyhornet-core" }
+pyhornet-debugger = { path = "../../crates/pyhornet-debugger" }
+pyhornet-injector = { path = "../../crates/pyhornet-injector" }
+pyhornet-payloads = { path = "../../crates/pyhornet-payloads" }
+pyhornet-process = { path = "../../crates/pyhornet-process" }
+pyhornet-profiler = { path = "../../crates/pyhornet-profiler" }
+pyhornet-projects = { path = "../../crates/pyhornet-projects" }
+pyhornet-runtime = { path = "../../crates/pyhornet-runtime" }
+pyhornet-scanner = { path = "../../crates/pyhornet-scanner" }
+pyhornet-storage = { path = "../../crates/pyhornet-storage" }
+pyhornet-workflows = { path = "../../crates/pyhornet-workflows" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+uuid = { version = "1", features = ["v4", "serde"] }
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Threading",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[workspace]

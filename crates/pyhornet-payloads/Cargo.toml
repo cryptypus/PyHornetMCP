@@ -1,0 +1,14 @@
+[package]
+name = "pyhornet-payloads"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Premade and user-authored Python diagnostic payload library with SQLite persistence"
+
+[dependencies]
+chrono.workspace = true
+pyhornet-core.workspace = true
+pyhornet-storage.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true

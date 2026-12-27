@@ -1,0 +1,32 @@
+[package]
+name = "pyhornet-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "PyHornet command-line utility for Python process discovery, analysis, profiling, debugging, and workflows"
+
+[[bin]]
+name = "pyhornet"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+colored.workspace = true
+comfy-table.workspace = true
+pyhornet-core.workspace = true
+pyhornet-debugger.workspace = true
+pyhornet-injector.workspace = true
+pyhornet-installer.workspace = true
+pyhornet-payloads.workspace = true
+pyhornet-process.workspace = true
+pyhornet-profiler.workspace = true
+pyhornet-projects.workspace = true
+pyhornet-runtime.workspace = true
+pyhornet-scanner.workspace = true
+pyhornet-storage.workspace = true
+pyhornet-workflows.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
