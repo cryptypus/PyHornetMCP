@@ -9,32 +9,31 @@
 
   <img alt="PyHornet Icon" src="assets/icons/pyhornet.svg" width="84" />
 
-  <h1>PyHornet</h1>
+  <h1>PyHornetMCP</h1>
 
-  <p><strong>Windows-native Python runtime inspection, injection, and debugging.</strong></p>
+  <p><strong>Model Context Protocol (MCP) server for <a href="https://github.com/cryptypus/PyHornet">PyHornet</a>.</strong></p>
 
   <p>
-    <a href="https://github.com/cryptypus/PyHornet/releases"><img alt="Release" src="https://img.shields.io/badge/RELEASE-V0.2.0-10b981?style=for-the-badge&labelColor=2b313a" /></a>
     <img alt="Platform" src="https://img.shields.io/badge/PLATFORM-WINDOWS%20X64-2563eb?style=for-the-badge&labelColor=2b313a" />
+    <a href="https://github.com/cryptypus/PyHornet"><img alt="PyHornet" src="https://img.shields.io/badge/PYHORNET-V0.2.0-10b981?style=for-the-badge&labelColor=2b313a" /></a>
     <a href="https://github.com/cryptypus/PyHornet-SDK"><img alt="Python SDK" src="https://img.shields.io/badge/PYTHON%20SDK-PYHORNET--SDK-3776AB?style=for-the-badge&logo=python&logoColor=white&labelColor=2b313a" /></a>
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/LICENSE-MIT-64748b?style=for-the-badge&labelColor=2b313a" /></a>
   </p>
 
   <p>
-    <img alt="Rust" src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat-square&logo=rust&logoColor=white&labelColor=1c2026" />
-    <img alt="Python" src="https://img.shields.io/badge/Python-3.9+-3776AB?style=flat-square&logo=python&logoColor=white&labelColor=1c2026" />
-    <img alt="Tauri" src="https://img.shields.io/badge/Tauri-2-24C8D8?style=flat-square&logo=tauri&logoColor=24C8D8&labelColor=1c2026" />
-    <img alt="React" src="https://img.shields.io/badge/React-19-087ea4?style=flat-square&logo=react&logoColor=61DAFB&labelColor=1c2026" />
-    <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white&labelColor=1c2026" />
-    <img alt="SQLite" src="https://img.shields.io/badge/SQLite-bundled-003B57?style=flat-square&logo=sqlite&logoColor=white&labelColor=1c2026" />
+    <img alt="Python" src="https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white&labelColor=1c2026" />
+    <img alt="MCP" src="https://img.shields.io/badge/MCP-2.3.0-7c3aed?style=flat-square&labelColor=1c2026" />
+    <img alt="Transport" src="https://img.shields.io/badge/Transport-stdio-0284c7?style=flat-square&labelColor=1c2026" />
+    <a href="https://github.com/cryptypus/PyHornet"><img alt="PyHornet CLI" src="https://img.shields.io/badge/Backend-PyHornet%20CLI-b7410e?style=flat-square&logo=rust&logoColor=white&labelColor=1c2026" /></a>
+    <img alt="uv" src="https://img.shields.io/badge/Runner-uv-DE5FE9?style=flat-square&labelColor=1c2026" />
   </p>
 
   <p>
     <a href="#install">Install</a> ·
-    <a href="#screenshots">Screenshots</a> ·
-    <a href="#quick-start">Quick Start</a> ·
-    <a href="#docs">Docs</a> ·
-    <a href="#build">Build</a> ·
+    <a href="#setup">Setup</a> ·
+    <a href="#tools">Tools</a> ·
+    <a href="#development">Development</a> ·
+    <a href="https://github.com/cryptypus/PyHornet">PyHornet</a> ·
     <a href="https://github.com/cryptypus/PyHornet-SDK">Python SDK</a>
   </p>
 </div>
@@ -43,66 +42,66 @@
 
 ## Install
 
-1. Download `PyHornet-Setup.exe` from [Releases](https://github.com/cryptypus/PyHornet/releases).
-2. Run the installer.
+Requires:
+
+1. [PyHornet CLI](https://github.com/cryptypus/PyHornet/releases) (`pyhornet.exe`)
+2. [uv](https://docs.astral.sh/uv/) (installs the pinned MCP SDK in an isolated environment on first launch)
+3. A local checkout of this repository:
 
 ```powershell
-# Silent per-user install
-.\PyHornet-Setup.exe --install-dir "C:\Tools\PyHornet" --silent --scope user
+git clone https://github.com/cryptypus/PyHornetMCP.git
 ```
 
-## Screenshots
+## Setup
 
-### Runtime Inspector
-![Runtime Inspector](assets/screenshots/studio-inspector.png)
+Add `pyhornet` to your MCP client's stdio server configuration, substituting the absolute paths to your checkout, `pyhornet.exe`, and target project directory:
 
-### Live Memory Scanner
-![Live Memory Scanner](assets/screenshots/studio-memory.png)
+```json
+{
+  "mcpServers": {
+    "pyhornet": {
+      "command": "uv",
+      "args": [
+        "run", "--script", "C:/path/to/PyHornetMCP/integrations/mcp/server.py",
+        "--cli", "C:/Tools/PyHornet/pyhornet.exe",
+        "--project", "C:/src/my-app"
+      ]
+    }
+  }
+}
+```
 
-### Runtime Injection
-![Runtime Injection](assets/screenshots/studio-injection.png)
+Restart your client, then ask it to list the project's entry points (`inspect_project`) or inspect a file inside the project (`detect_file` on `app.py`).
 
-### Debugger
-![Debugger](assets/screenshots/studio-debugger.png)
+## Tools
 
-### Process Discovery
-![Process Discovery](assets/screenshots/studio-processes.png)
+| Tool | Input | Output |
+| --- | --- | --- |
+| `inspect_project` | None | Manifests, packages, entry points, dependency graph, and issues for the configured `--project` |
+| `detect_file` | Project-relative `path` | Python packaging indicators, detected runtime, and confidence score for one file |
 
-### File Analyzer
-![File Analyzer](assets/screenshots/studio-analyzer.png)
+- Runs read-only static analysis via `pyhornet --json inspect` and `pyhornet --json detect`.
+- Rejects absolute paths and path traversal outside `--project`.
+- Each analysis call enforces a 60-second timeout.
 
-## Quick Start
+See [integrations/mcp/README.md](integrations/mcp/README.md) for the standalone MCP server reference.
+
+## Development
+
+To run the stdio integration test from the repository root:
 
 ```powershell
-pyhornet scan
-pyhornet detect .\dist\MyApp.exe
-pyhornet inject run --pid 4820 --code "import sys; print(sys.version)"
-pyhornet debug launch .\examples\sample_app\app.py --stop-on-entry --bp 18
+$env:PYHORNET_CLI = "C:\Tools\PyHornet\pyhornet.exe"
+uv run --with mcp==2.3.0 python integrations/mcp/test_stdio.py
 ```
 
-## Docs
+The [MCP integration workflow](.github/workflows/mcp.yml) builds `pyhornet-cli` on Windows and runs `integrations/mcp/test_stdio.py` against `examples/sample_app`.
 
-[Index](docs/README.md) · [Runtime Injection](docs/runtime-injection.md) · [Debugging](docs/debugging.md) · [CLI Reference](docs/cli-reference.md) · [Use Cases](docs/use-cases.md) · [Architecture](docs/architecture.md) · [Examples](examples/)
+## Related
 
-## Build
-
-Requires Windows 10/11 (x64), Rust (MSVC + Windows SDK), Node.js 20+, `pnpm`, WebView2, and Python 3.9+.
-
-```powershell
-Push-Location studio; pnpm install; pnpm run build; Pop-Location
-cargo build --release -p pyhornet-cli
-cargo build --manifest-path studio\src-tauri\Cargo.toml --release
-cargo build --release -p pyhornet-setup
-```
-
-```powershell
-cargo test --workspace
-```
+- [PyHornet](https://github.com/cryptypus/PyHornet) — Windows-native Python runtime inspection, injection, and debugging CLI & Studio (see [docs](docs/README.md))
+- [PyHornet-SDK](https://github.com/cryptypus/PyHornet-SDK) — zero-dependency sync & async Python SDK for the PyHornet CLI
 
 ## License
 
 [MIT](LICENSE)
-
-## MCP server
-
-Connect an MCP client to PyHornet over stdio to inspect a Python project's dependencies and entry points or identify Python packaging in a file. See the [setup instructions and client configuration](integrations/mcp/README.md).
