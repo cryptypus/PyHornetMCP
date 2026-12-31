@@ -6,7 +6,6 @@
   </picture>
 
   <br />
-[![M8ven Score](https://m8ven.ai/badge/mcp/cryptypus-pyhornetmcp-sk39ks?v=91c9785fae79f25fbf95781f27af8924)](https://m8ven.ai/mcp/cryptypus-pyhornetmcp-sk39ks?s=readme)
   <img alt="PyHornet Icon" src="assets/icons/pyhornet.svg" width="84" />
 
   <h1>PyHornetMCP</h1>
@@ -199,3 +198,4 @@ The [MCP integration workflow](.github/workflows/mcp.yml) downloads the latest `
 ## License
 
 [MIT](LICENSE)
+[![M8ven Score](https://m8ven.ai/badge/mcp/cryptypus-pyhornetmcp-sk39ks?v=91c9785fae79f25fbf95781f27af8924)](https://m8ven.ai/mcp/cryptypus-pyhornetmcp-sk39ks?s=readme)
